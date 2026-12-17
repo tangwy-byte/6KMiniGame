@@ -695,6 +695,34 @@ async function loadQuestionsDB() {
 }
 
 async function initApp() {
+  // 1. 優先嘗試從同一個資料夾自動載入 questions.json
+  try {
+    const res = await fetch('./questions.json?t=' + Date.now());
+    if (res.ok) {
+      const parsed = await res.json();
+      if (parsed && Array.isArray(parsed.questions)) {
+        const arr = parsed.questions.slice(0, 20);
+        while (arr.length < 20) {
+          arr.push({ id: arr.length + 1, text: '', origBase64: null, revBase64: null, duration: 0 });
+        }
+        questions = arr;
+        await saveQuestionsDB();
+        renderSetup();
+        renderPlay();
+        setMode('play');
+        const count = questions.filter(q => q.revBase64).length;
+        const hint = document.getElementById('autoSaveHint');
+        if (hint) {
+          hint.textContent = `✓ 已自動載入 questions.json（共 ${count} 題）`;
+        }
+        return;
+      }
+    }
+  } catch (e) {
+    console.warn('未能自動載入 questions.json，將改用本機快取或預設題庫', e);
+  }
+
+  // 2. 如果讀取失敗（例如離線或檔案未放好），改讀本機 IndexedDB 或預設 16 句金句
   const cached = await loadQuestionsDB();
   if (cached && Array.isArray(cached) && cached.length === 20) {
     questions = cached;
