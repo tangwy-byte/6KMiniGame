@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>倒放語音挑戰賽 — 自動朗讀錄製 & 課堂互動版</title>
+<title>倒放語音挑戰賽 — 廣東話逐字慢讀 & 課堂互動版</title>
 <style>
   :root {
     --bg-start: #0f172a;
@@ -259,7 +259,7 @@
     <div class="brand-icon">🎙️</div>
     <div>
       <h1>倒放語音挑戰賽</h1>
-      <p>Google Apps Script Web App · 揀聲＋語速＋課堂互動版</p>
+      <p>廣東話逐字慢讀 (每字停0.1秒) · 課堂互動 · 全螢幕開估影相版</p>
     </div>
   </div>
   <div class="header-actions">
@@ -354,21 +354,21 @@
   <div id="setupSection" style="display:none;">
     <div class="tts-panel">
       <div>
-        <div style="font-weight:800;font-size:1.05rem;color:#e9d5ff;">🤖 揀聲、較語速 ＋ 自動朗讀內錄反轉</div>
+        <div style="font-weight:800;font-size:1.05rem;color:#e9d5ff;">🤖 廣東話逐字慢讀 ＋ 自動內錄反轉（每字停頓 0.1 秒）</div>
         <div style="font-size:0.85rem;color:var(--muted);margin-top:2px;">
-          用 Edge 開可揀自然廣東話男聲（WanLung）/ 女聲。拔除耳機將喇叭開至 70%–80%，按「🤖 自動朗讀錄製」或「🎙️ 真人錄」。
+          只顯示廣東話語音，支援最慢 <strong>0.10x</strong> 倍速。拔除耳機將喇叭開至 70%–80%，按「🤖 自動朗讀錄製」或「🎙️ 真人錄」。
         </div>
       </div>
       <div class="tts-controls">
-        <label style="font-size:0.88rem;">語音：
+        <label style="font-size:0.88rem;">廣東話語音：
           <select id="voiceSelect" class="tts-select"></select>
         </label>
         <label style="font-size:0.88rem;display:flex;align-items:center;gap:6px;">
-          語速：<span id="rateLabel" style="font-weight:700;min-width:38px;">0.95x</span>
-          <input type="range" id="rateSlider" class="tts-range" min="0.6" max="1.4" step="0.05" value="0.95"
+          語速：<span id="rateLabel" style="font-weight:700;min-width:44px;">0.50x</span>
+          <input type="range" id="rateSlider" class="tts-range" min="0.1" max="1.4" step="0.05" value="0.50"
                  oninput="document.getElementById('rateLabel').textContent = parseFloat(this.value).toFixed(2) + 'x'">
         </label>
-        <button class="btn btn-glass" style="padding:8px 12px;font-size:0.88rem;" onclick="testSelectedVoice()">🔊 試聽聲音</button>
+        <button class="btn btn-glass" style="padding:8px 12px;font-size:0.88rem;" onclick="testSelectedVoice()">🔊 試聽逐字效果</button>
         <button class="btn btn-purple" id="btnBatchAuto" onclick="toggleBatchAutoRecord()">⚡ 一鍵錄製全部未錄題目</button>
       </div>
     </div>
@@ -412,6 +412,7 @@
 
 <script>
 const TEACHER_PASSWORD = "1234";
+const CHAR_PAUSE_MS = 100; // 每個字之間停頓 0.1 秒 (100ms)
 
 const DEFAULT_QUOTES = [
   "克盡己責，無愧於心",
@@ -457,6 +458,7 @@ function ensureAudioCtx() {
   return audioCtx;
 }
 
+// 只載入廣東話發聲
 function populateVoices() {
   if (!('speechSynthesis' in window)) return;
   const voices = window.speechSynthesis.getVoices();
@@ -468,21 +470,25 @@ function populateVoices() {
   select.innerHTML = '';
 
   const hkVoices = voices.filter(v => /zh-HK|yue|Cantonese|Hong Kong/i.test(v.lang + ' ' + v.name));
-  const otherZh = voices.filter(v => !hkVoices.includes(v) && /zh|Chinese/i.test(v.lang + ' ' + v.name));
-  const rest = voices.filter(v => !hkVoices.includes(v) && !otherZh.includes(v));
-  const sorted = [...hkVoices, ...otherZh, ...rest];
 
-  sorted.forEach((v) => {
+  if (hkVoices.length === 0) {
+    const opt = document.createElement('option');
+    opt.value = '';
+    opt.textContent = '⚠️ 未偵測到廣東話語音（將嘗試強制 zh-HK）';
+    select.appendChild(opt);
+    return;
+  }
+
+  hkVoices.forEach((v) => {
     const opt = document.createElement('option');
     opt.value = v.name;
-    const prefix = hkVoices.includes(v) ? '🇭🇰 ' : (otherZh.includes(v) ? '🇨🇳 ' : '');
-    opt.textContent = `${prefix}${v.name} (${v.lang})`;
+    opt.textContent = `🇭🇰 ${v.name} (${v.lang})`;
     select.appendChild(opt);
   });
 
-  if (prevVal && sorted.some(v => v.name === prevVal)) {
+  if (prevVal && hkVoices.some(v => v.name === prevVal)) {
     select.value = prevVal;
-  } else if (hkVoices.length > 0) {
+  } else {
     const maleHk = hkVoices.find(v => /WanLung|Danny|Male|男/i.test(v.name));
     select.value = (maleHk || hkVoices[0]).name;
   }
@@ -493,25 +499,77 @@ if ('speechSynthesis' in window) {
   window.speechSynthesis.onvoiceschanged = populateVoices;
 }
 
-function testSelectedVoice() {
+// 取得目前選擇的廣東話語音物件
+function getChosenVoice() {
+  const selectedVoiceName = document.getElementById('voiceSelect').value;
+  return availableVoices.find(v => v.name === selectedVoiceName) || null;
+}
+
+// 逐字朗讀（每個字之間停頓 0.1 秒，標點符號停頓 0.25 秒）
+function speakCharByChar(text, rate, shouldCancelFn) {
+  return new Promise(async (resolve) => {
+    const chosenVoice = getChosenVoice();
+    // 拆解為字元陣列，忽略空白
+    const tokens = Array.from(text).filter(ch => !/\s/.test(ch));
+
+    for (let i = 0; i < tokens.length; i++) {
+      if (shouldCancelFn && shouldCancelFn()) break;
+      const ch = tokens[i];
+
+      // 標點符號不發聲，改為較自然停頓
+      if (/[，。、；：！？,.!?;:]/.test(ch)) {
+        await new Promise(r => setTimeout(r, 250));
+        continue;
+      }
+
+      await new Promise((resChar) => {
+        const utter = new SpeechSynthesisUtterance(ch);
+        if (chosenVoice) {
+          utter.voice = chosenVoice;
+          utter.lang = chosenVoice.lang;
+        } else {
+          utter.lang = 'zh-HK';
+        }
+        utter.rate = rate;
+
+        // 安全超時（避免低語速如 0.1x 卡死，單字最多等 15 秒）
+        const timeoutMs = rate <= 0.25 ? 15000 : 6000;
+        const timer = setTimeout(() => {
+          window.speechSynthesis.cancel();
+          resChar();
+        }, timeoutMs);
+
+        utter.onend = () => {
+          clearTimeout(timer);
+          resChar();
+        };
+        utter.onerror = () => {
+          clearTimeout(timer);
+          resChar();
+        };
+
+        window.speechSynthesis.speak(utter);
+      });
+
+      // 字與字之間強制停頓 0.1 秒
+      if (i < tokens.length - 1) {
+        await new Promise(r => setTimeout(r, CHAR_PAUSE_MS));
+      }
+    }
+    resolve();
+  });
+}
+
+async function testSelectedVoice() {
   if (!('speechSynthesis' in window)) return;
   window.speechSynthesis.cancel();
   const sample = (questions[0]?.text) || "克盡己責，無愧於心";
-  const utter = new SpeechSynthesisUtterance(sample);
-  const selectedVoiceName = document.getElementById('voiceSelect').value;
-  const chosenVoice = availableVoices.find(v => v.name === selectedVoiceName);
-  if (chosenVoice) {
-    utter.voice = chosenVoice;
-    utter.lang = chosenVoice.lang;
-  } else {
-    utter.lang = 'zh-HK';
-  }
-  utter.rate = parseFloat(document.getElementById('rateSlider').value) || 0.95;
-  window.speechSynthesis.speak(utter);
+  const rate = parseFloat(document.getElementById('rateSlider').value) || 0.5;
+  await speakCharByChar(sample, rate, () => false);
 }
 
 // IndexedDB 自動暫存
-const DB_NAME = 'AudioReverseGAS_V1';
+const DB_NAME = 'AudioReverseHK_V1';
 const STORE = 'questionsStore';
 
 function getDB() {
@@ -595,6 +653,7 @@ function verifyTeacherPwd() {
 
 function lockAndReturnPlay() {
   if (batchRunning) batchCancelRequested = true;
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
   teacherUnlocked = false;
   document.getElementById('navSetup').textContent = '🔒 老師出題錄音 (1–20題)';
   setMode('play');
@@ -641,7 +700,7 @@ function renderSetup() {
         <button class="btn ${isAutoRec ? 'btn-danger pulse' : 'btn-purple'}"
                 onclick="autoSpeakAndRecord(${idx})"
                 ${(anyBusy && !isAutoRec) || !q.text.trim() ? 'disabled' : ''}>
-          ${isAutoRec ? '🔊 朗讀收音中...' : '🤖 自動朗讀錄製'}
+          ${isAutoRec ? '🔊 逐字收音中...' : '🤖 自動朗讀錄製'}
         </button>
         <button class="btn ${isManualRec ? 'btn-danger pulse' : 'btn-primary'}"
                 onclick="toggleTeacherRec(${idx})"
@@ -727,23 +786,9 @@ function autoSpeakAndRecord(idx, existingStream = null) {
       recorder.start();
       await new Promise(r => setTimeout(r, 150));
 
-      const utter = new SpeechSynthesisUtterance(text);
-      const selectedVoiceName = document.getElementById('voiceSelect').value;
-      const chosenVoice = availableVoices.find(v => v.name === selectedVoiceName);
-      if (chosenVoice) {
-        utter.voice = chosenVoice;
-        utter.lang = chosenVoice.lang;
-      } else {
-        utter.lang = 'zh-HK';
-      }
-      utter.rate = parseFloat(document.getElementById('rateSlider').value) || 0.95;
-
-      await new Promise((resSpeak) => {
-        const fallbackTimer = setTimeout(() => { window.speechSynthesis.cancel(); resSpeak(); }, 12000);
-        utter.onend = () => { clearTimeout(fallbackTimer); setTimeout(resSpeak, 220); };
-        utter.onerror = () => { clearTimeout(fallbackTimer); resSpeak(); };
-        window.speechSynthesis.speak(utter);
-      });
+      const rate = parseFloat(document.getElementById('rateSlider').value) || 0.5;
+      await speakCharByChar(text, rate, () => batchCancelRequested);
+      await new Promise(r => setTimeout(r, 250)); // 尾音緩衝
 
       if (recorder.state !== 'inactive') recorder.stop();
       const ok = await stoppedPromise;
@@ -766,6 +811,7 @@ async function toggleBatchAutoRecord() {
   const btn = document.getElementById('btnBatchAuto');
   if (batchRunning) {
     batchCancelRequested = true;
+    window.speechSynthesis.cancel();
     btn.textContent = '⏳ 正在停止...';
     return;
   }
@@ -1035,7 +1081,7 @@ function exportPack() {
   const name = prompt('請輸入題目包檔案名稱：', defName);
   if (!name) return;
 
-  const data = { app: 'AudioReverseParty', version: 4, exportedAt: new Date().toISOString(), questions: questions };
+  const data = { app: 'AudioReverseParty', version: 5, exportedAt: new Date().toISOString(), questions: questions };
   const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
