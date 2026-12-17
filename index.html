@@ -259,10 +259,11 @@
     <div class="brand-icon">🎙️</div>
     <div>
       <h1>倒放語音挑戰賽</h1>
-      <p>廣東話慢速朗讀 (最慢0.1x) · 課堂互動 · 全螢幕開估影相版</p>
+      <p>廣東話慢速朗讀 (最慢0.1x) · 所有錄音/播音隨時可停</p>
     </div>
   </div>
   <div class="header-actions">
+    <button class="btn btn-danger" id="btnGlobalStop" onclick="stopAllAudioAndSpeech()">⏹️ 停止所有聲音</button>
     <button class="btn btn-success" onclick="exportPack()">💾 匯出題目包 (.json)</button>
     <button class="btn btn-glass" onclick="document.getElementById('fileInput').click()">📂 匯入題目包 (.json)</button>
     <input type="file" id="fileInput" accept=".json" style="display:none" onchange="handleFileSelect(event)">
@@ -276,7 +277,7 @@
       <button class="nav-pill" id="navSetup" onclick="requestTeacherMode()">🔒 老師出題錄音 (1–20題)</button>
     </div>
     <div style="font-size:0.86rem;color:var(--muted);">
-      快捷鍵：<span class="kbd">Space</span> 播倒放 <span class="kbd">←</span> <span class="kbd">→</span> 轉題 ｜ 支援拖拉 <span class="kbd">.json</span> 匯入
+      快捷鍵：<span class="kbd">Space</span> 播/停倒放 <span class="kbd">Esc</span> 停播 <span class="kbd">←</span> <span class="kbd">→</span> 轉題
     </div>
   </div>
 
@@ -312,9 +313,9 @@
           <div>
             <div class="step-num">Step 01 · 聽倒放</div>
             <h3>聆聽外星語題目</h3>
-            <p>播放已預錄並反轉的語音，讓學生記住發音節奏。</p>
+            <p>播放已預錄並反轉的語音，再按一次即可停止播放。</p>
           </div>
-          <button class="btn btn-primary btn-lg" id="btnTeacherRev" onclick="playTeacher(true)">🔊 播放倒放題目</button>
+          <button class="btn btn-primary btn-lg" id="btnTeacherRev" onclick="togglePlayTeacher(true, 'playRev')">🔊 播放倒放題目</button>
         </div>
 
         <div class="step-card">
@@ -330,11 +331,11 @@
           <div>
             <div class="step-num">Step 03 · 負負得正</div>
             <h3>反轉學生錄音</h3>
-            <p>把學生的錄音倒轉播放，聽聽像哪一句金句！</p>
+            <p>把學生的錄音倒轉播放，播放期間再按即停！</p>
           </div>
           <div style="display:flex;flex-direction:column;gap:8px;">
-            <button class="btn btn-secondary btn-lg" id="btnStudentRev" onclick="playStudent(true)" disabled>🔄 反轉播放學生錄音</button>
-            <button class="btn btn-glass" id="btnStudentOrig" onclick="playStudent(false)" disabled style="font-size:0.86rem;padding:8px;">▶️ 聽學生原聲</button>
+            <button class="btn btn-secondary btn-lg" id="btnStudentRev" onclick="togglePlayStudent(true)" disabled>🔄 反轉播放學生錄音</button>
+            <button class="btn btn-glass" id="btnStudentOrig" onclick="togglePlayStudent(false)" disabled style="font-size:0.86rem;padding:8px;">▶️ 聽學生原聲</button>
           </div>
         </div>
 
@@ -356,7 +357,7 @@
       <div>
         <div style="font-weight:800;font-size:1.05rem;color:#e9d5ff;">🤖 廣東話成句朗讀 ＋ 自動內錄反轉（最慢 0.10x · 自動留尾空間）</div>
         <div style="font-size:0.85rem;color:var(--muted);margin-top:2px;">
-          只顯示廣東話語音。讀完後會自動多收 0.8 秒音並保留緩衝空間，令倒放開頭更清晰。
+          只顯示廣東話語音。讀完會自動多收 0.8 秒音；錄音或播音期間，再按同一粒掣即可隨時停止。
         </div>
       </div>
       <div class="tts-controls">
@@ -368,7 +369,7 @@
           <input type="range" id="rateSlider" class="tts-range" min="0.1" max="1.4" step="0.05" value="0.60"
                  oninput="document.getElementById('rateLabel').textContent = parseFloat(this.value).toFixed(2) + 'x'">
         </label>
-        <button class="btn btn-glass" style="padding:8px 12px;font-size:0.88rem;" onclick="testSelectedVoice()">🔊 試聽聲音</button>
+        <button class="btn btn-glass" id="btnTestVoice" style="padding:8px 12px;font-size:0.88rem;" onclick="toggleTestVoice()">🔊 試聽聲音</button>
         <button class="btn btn-purple" id="btnBatchAuto" onclick="toggleBatchAutoRecord()">⚡ 一鍵錄製全部未錄題目</button>
       </div>
     </div>
@@ -404,8 +405,9 @@
     <div class="photo-caption">📸 倒放語音挑戰賽 · 師生合照留念</div>
   </div>
   <div class="photo-footer">
-    <button class="btn btn-success btn-lg" style="width:auto;" onclick="playTeacher(false)">🔊 重播原聲</button>
-    <button class="btn btn-secondary btn-lg" style="width:auto;" onclick="playTeacher(true)">🔄 再聽一次倒放</button>
+    <button class="btn btn-success btn-lg" id="btnModalOrig" style="width:auto;" onclick="togglePlayTeacher(false, 'modalOrig')">🔊 重播原聲</button>
+    <button class="btn btn-secondary btn-lg" id="btnModalRev" style="width:auto;" onclick="togglePlayTeacher(true, 'modalRev')">🔄 再聽一次倒放</button>
+    <button class="btn btn-danger btn-lg" style="width:auto;" onclick="stopAllAudioAndSpeech()">⏹️ 停止播音</button>
     <button class="btn btn-primary btn-lg" style="width:auto;" onclick="nextQuestionFromModal()">➡️ 挑戰下一題</button>
   </div>
 </div>
@@ -442,13 +444,18 @@ let mediaRecorder = null;
 let chunks = [];
 let recTeacherIdx = null;
 let autoTtsBusyIdx = null;
+let autoStopResolver = null; // 供手動停止自動朗讀錄製用
 let batchRunning = false;
 let batchCancelRequested = false;
 
 let recStudentActive = false;
 let studentOrigUrl = null;
 let studentRevUrl = null;
+
+// 全局播放狀態追蹤（每粒掣都知自己係咪播緊）
 let activePlayer = null;
+let activePlayKey = null; // 例如: 'setupOrig-0', 'setupRev-0', 'playRev', 'studentRev', 'studentOrig', 'modalOrig', 'modalRev'
+let isTestingVoice = false;
 let availableVoices = [];
 
 function ensureAudioCtx() {
@@ -503,9 +510,17 @@ function getChosenVoice() {
   return availableVoices.find(v => v.name === selectedVoiceName) || null;
 }
 
-function testSelectedVoice() {
+// 試聽語音（可隨時按停）
+function toggleTestVoice() {
   if (!('speechSynthesis' in window)) return;
-  window.speechSynthesis.cancel();
+  if (isTestingVoice) {
+    window.speechSynthesis.cancel();
+    isTestingVoice = false;
+    updateAllPlayButtons();
+    return;
+  }
+  stopAllAudioAndSpeech();
+
   const sample = (questions[0] && questions[0].text) ? questions[0].text : "克盡己責，無愧於心";
   const utter = new SpeechSynthesisUtterance(sample);
   const chosenVoice = getChosenVoice();
@@ -516,7 +531,131 @@ function testSelectedVoice() {
     utter.lang = 'zh-HK';
   }
   utter.rate = parseFloat(document.getElementById('rateSlider').value) || 0.6;
+
+  isTestingVoice = true;
+  updateAllPlayButtons();
+
+  utter.onend = () => { isTestingVoice = false; updateAllPlayButtons(); };
+  utter.onerror = () => { isTestingVoice = false; updateAllPlayButtons(); };
   window.speechSynthesis.speak(utter);
+}
+
+// 全局停止所有播音與朗讀
+function stopAllAudioAndSpeech() {
+  if (activePlayer) {
+    activePlayer.pause();
+    activePlayer.currentTime = 0;
+    activePlayer = null;
+  }
+  activePlayKey = null;
+
+  if ('speechSynthesis' in window) {
+    window.speechSynthesis.cancel();
+  }
+  if (isTestingVoice) {
+    isTestingVoice = false;
+  }
+  updateAllPlayButtons();
+}
+
+function playUrlWithKey(url, key) {
+  if (!url) return;
+  // 如果再撳同一粒正在播緊嘅掣 -> 即刻停
+  if (activePlayKey === key && activePlayer) {
+    stopAllAudioAndSpeech();
+    return;
+  }
+  stopAllAudioAndSpeech();
+
+  activePlayKey = key;
+  activePlayer = new Audio(url);
+  updateAllPlayButtons();
+
+  activePlayer.onended = () => {
+    activePlayer = null;
+    activePlayKey = null;
+    updateAllPlayButtons();
+  };
+  activePlayer.onerror = () => {
+    activePlayer = null;
+    activePlayKey = null;
+    updateAllPlayButtons();
+  };
+  activePlayer.play().catch(e => {
+    console.warn(e);
+    activePlayer = null;
+    activePlayKey = null;
+    updateAllPlayButtons();
+  });
+}
+
+function toggleSetupPlay(idx, reversed) {
+  const q = questions[idx];
+  if (!q) return;
+  const key = reversed ? `setupRev-${idx}` : `setupOrig-${idx}`;
+  playUrlWithKey(reversed ? q.revBase64 : q.origBase64, key);
+}
+
+function togglePlayTeacher(reversed, key) {
+  const q = questions[playIdx];
+  if (!q) return;
+  playUrlWithKey(reversed ? q.revBase64 : q.origBase64, key);
+}
+
+function togglePlayStudent(reversed) {
+  const key = reversed ? 'studentRev' : 'studentOrig';
+  playUrlWithKey(reversed ? studentRevUrl : studentOrigUrl, key);
+}
+
+// 更新所有播音按鈕嘅文字同顏色（播緊變紅色「⏹️ 停止」）
+function updateAllPlayButtons() {
+  // 試聽掣
+  const btnTest = document.getElementById('btnTestVoice');
+  if (btnTest) {
+    btnTest.className = isTestingVoice ? 'btn btn-danger pulse' : 'btn btn-glass';
+    btnTest.textContent = isTestingVoice ? '⏹️ 停止試聽' : '🔊 試聽聲音';
+  }
+
+  // 課堂模式 Step 1
+  const btnTRev = document.getElementById('btnTeacherRev');
+  if (btnTRev) {
+    const playing = activePlayKey === 'playRev';
+    btnTRev.className = playing ? 'btn btn-danger btn-lg pulse' : 'btn btn-primary btn-lg';
+    btnTRev.textContent = playing ? '⏹️ 停止倒放' : '🔊 播放倒放題目';
+  }
+
+  // 課堂模式 Step 3
+  const btnSRev = document.getElementById('btnStudentRev');
+  if (btnSRev) {
+    const playing = activePlayKey === 'studentRev';
+    btnSRev.className = playing ? 'btn btn-danger btn-lg pulse' : 'btn btn-secondary btn-lg';
+    btnSRev.textContent = playing ? '⏹️ 停止反轉播音' : '🔄 反轉播放學生錄音';
+  }
+  const btnSOrig = document.getElementById('btnStudentOrig');
+  if (btnSOrig) {
+    const playing = activePlayKey === 'studentOrig';
+    btnSOrig.className = playing ? 'btn btn-danger pulse' : 'btn btn-glass';
+    btnSOrig.textContent = playing ? '⏹️ 停止學生原聲' : '▶️ 聽學生原聲';
+  }
+
+  // 全螢幕開估影相大頁
+  const btnMOrig = document.getElementById('btnModalOrig');
+  if (btnMOrig) {
+    const playing = activePlayKey === 'modalOrig';
+    btnMOrig.className = playing ? 'btn btn-danger btn-lg pulse' : 'btn btn-success btn-lg';
+    btnMOrig.textContent = playing ? '⏹️ 停止原聲' : '🔊 重播原聲';
+  }
+  const btnMRev = document.getElementById('btnModalRev');
+  if (btnMRev) {
+    const playing = activePlayKey === 'modalRev';
+    btnMRev.className = playing ? 'btn btn-danger btn-lg pulse' : 'btn btn-secondary btn-lg';
+    btnMRev.textContent = playing ? '⏹️ 停止倒放' : '🔄 再聽一次倒放';
+  }
+
+  // 如果目前在老師出題區，同步更新各題正音/反音按鈕
+  if (document.getElementById('setupSection').style.display !== 'none') {
+    renderSetup();
+  }
 }
 
 // IndexedDB 自動暫存
@@ -604,7 +743,8 @@ function verifyTeacherPwd() {
 
 function lockAndReturnPlay() {
   if (batchRunning) batchCancelRequested = true;
-  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  if (autoStopResolver) { autoStopResolver(); autoStopResolver = null; }
+  stopAllAudioAndSpeech();
   teacherUnlocked = false;
   document.getElementById('navSetup').textContent = '🔒 老師出題錄音 (1–20題)';
   setMode('play');
@@ -612,6 +752,7 @@ function lockAndReturnPlay() {
 
 function setMode(mode) {
   if (mode === 'setup' && !teacherUnlocked) { requestTeacherMode(); return; }
+  stopAllAudioAndSpeech();
   document.getElementById('navSetup').classList.toggle('active', mode === 'setup');
   document.getElementById('navPlay').classList.toggle('active', mode === 'play');
   document.getElementById('setupSection').style.display = mode === 'setup' ? 'block' : 'none';
@@ -632,6 +773,8 @@ function renderSetup() {
     const isManualRec = recTeacherIdx === idx;
     const isAutoRec = autoTtsBusyIdx === idx;
     const anyBusy = recTeacherIdx !== null || autoTtsBusyIdx !== null;
+    const isOrigPlaying = activePlayKey === `setupOrig-${idx}`;
+    const isRevPlaying = activePlayKey === `setupRev-${idx}`;
 
     const item = document.createElement('div');
     item.className = 'q-item' + (ready ? ' ready' : '');
@@ -651,15 +794,21 @@ function renderSetup() {
         <button class="btn ${isAutoRec ? 'btn-danger pulse' : 'btn-purple'}"
                 onclick="autoSpeakAndRecord(${idx})"
                 ${(anyBusy && !isAutoRec) || !q.text.trim() ? 'disabled' : ''}>
-          ${isAutoRec ? '🔊 收音中...' : '🤖 自動朗讀錄製'}
+          ${isAutoRec ? '⏹️ 停止' : '🤖 自動朗讀錄製'}
         </button>
         <button class="btn ${isManualRec ? 'btn-danger pulse' : 'btn-primary'}"
                 onclick="toggleTeacherRec(${idx})"
                 ${anyBusy && !isManualRec ? 'disabled' : ''}>
           ${isManualRec ? '⏹️ 停止' : '🎙️ 真人錄'}
         </button>
-        <button class="btn btn-glass" onclick="playItem(${idx}, false)" ${!ready ? 'disabled' : ''}>▶️ 正音</button>
-        <button class="btn btn-secondary" onclick="playItem(${idx}, true)" ${!ready ? 'disabled' : ''}>🔄 反音</button>
+        <button class="btn ${isOrigPlaying ? 'btn-danger pulse' : 'btn-glass'}"
+                onclick="toggleSetupPlay(${idx}, false)" ${!ready ? 'disabled' : ''}>
+          ${isOrigPlaying ? '⏹️ 停止' : '▶️ 正音'}
+        </button>
+        <button class="btn ${isRevPlaying ? 'btn-danger pulse' : 'btn-secondary'}"
+                onclick="toggleSetupPlay(${idx}, true)" ${!ready ? 'disabled' : ''}>
+          ${isRevPlaying ? '⏹️ 停止' : '🔄 反音'}
+        </button>
         ${ready ? `<button class="btn btn-glass" title="刪除錄音" onclick="deleteAudio(${idx})" ${anyBusy ? 'disabled' : ''}>🗑️</button>` : ''}
       </div>
     `;
@@ -677,6 +826,7 @@ function onTextChange(idx, val) {
 
 function deleteAudio(idx) {
   if (!confirm(`確定刪除第 ${idx + 1} 題的錄音嗎？`)) return;
+  stopAllAudioAndSpeech();
   questions[idx].origBase64 = null;
   questions[idx].revBase64 = null;
   questions[idx].duration = 0;
@@ -685,8 +835,16 @@ function deleteAudio(idx) {
   renderPlay();
 }
 
-// 自動成句朗讀並內錄反轉（讀完後多收 0.8 秒音）
+// 自動成句朗讀並內錄反轉（支援中途按同一粒掣「⏹️ 停止」）
 function autoSpeakAndRecord(idx, existingStream = null) {
+  // 如果正在自動錄製緊呢一題，再撳即刻手動停止並結束錄音
+  if (autoTtsBusyIdx === idx && autoStopResolver) {
+    window.speechSynthesis.cancel();
+    autoStopResolver();
+    autoStopResolver = null;
+    return Promise.resolve(true);
+  }
+
   return new Promise(async (resolve) => {
     const text = (questions[idx].text || '').trim();
     if (!text) { resolve(false); return; }
@@ -695,6 +853,8 @@ function autoSpeakAndRecord(idx, existingStream = null) {
       resolve(false);
       return;
     }
+
+    stopAllAudioAndSpeech();
 
     let stream = existingStream;
     let ownsStream = false;
@@ -736,7 +896,6 @@ function autoSpeakAndRecord(idx, existingStream = null) {
       });
 
       recorder.start();
-      // 開頭預留 200ms 空白緩衝
       await new Promise(r => setTimeout(r, 200));
 
       const rate = parseFloat(document.getElementById('rateSlider').value) || 0.6;
@@ -751,22 +910,27 @@ function autoSpeakAndRecord(idx, existingStream = null) {
       utter.rate = rate;
 
       await new Promise((resSpeak) => {
-        // 依語速動態計算安全超時（避免極慢如 0.1x 提早切斷）
+        let done = false;
+        const finish = () => {
+          if (done) return;
+          done = true;
+          clearTimeout(fallbackTimer);
+          autoStopResolver = null;
+          resSpeak();
+        };
+        autoStopResolver = finish;
+
         const maxWait = Math.min(45000, Math.max(12000, (text.length * 1000) / Math.max(0.1, rate)));
         const fallbackTimer = setTimeout(() => {
           window.speechSynthesis.cancel();
-          resSpeak();
+          finish();
         }, maxWait);
 
         utter.onend = () => {
           clearTimeout(fallbackTimer);
-          // 朗讀完後額外多收 0.8 秒音，令倒放時開頭有少少空間
-          setTimeout(resSpeak, 800);
+          setTimeout(finish, 800); // 讀完多收 0.8 秒音
         };
-        utter.onerror = () => {
-          clearTimeout(fallbackTimer);
-          resSpeak();
-        };
+        utter.onerror = () => { finish(); };
         window.speechSynthesis.speak(utter);
       });
 
@@ -774,12 +938,14 @@ function autoSpeakAndRecord(idx, existingStream = null) {
       const ok = await stoppedPromise;
 
       autoTtsBusyIdx = null;
+      autoStopResolver = null;
       renderSetup();
       renderPlay();
       resolve(ok);
     } catch (err) {
       if (ownsStream && stream) stream.getTracks().forEach(t => t.stop());
       autoTtsBusyIdx = null;
+      autoStopResolver = null;
       renderSetup();
       alert('自動朗讀錄音失敗，請確認已允許麥克風權限：\n' + err.message);
       resolve(false);
@@ -792,6 +958,7 @@ async function toggleBatchAutoRecord() {
   if (batchRunning) {
     batchCancelRequested = true;
     window.speechSynthesis.cancel();
+    if (autoStopResolver) { autoStopResolver(); autoStopResolver = null; }
     btn.textContent = '⏳ 正在停止...';
     return;
   }
@@ -841,6 +1008,8 @@ async function toggleTeacherRec(idx) {
     return;
   }
 
+  stopAllAudioAndSpeech();
+
   try {
     ensureAudioCtx();
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -886,7 +1055,7 @@ async function reverseAndNormalize(blob) {
   const sampleRate = audioBuffer.sampleRate;
   const raw = audioBuffer.getChannelData(0);
 
-  // 裁剪過長靜音，但頭尾額外保留 0.35 秒緩衝空間，令倒放開頭有少少空間唔食字
+  // 裁剪過長靜音，但頭尾保留 0.35 秒緩衝空間
   const threshold = 0.015;
   let start = 0, end = raw.length - 1;
   while (start < end && Math.abs(raw[start]) < threshold) start++;
@@ -959,19 +1128,6 @@ function blobToDataURL(blob) {
   });
 }
 
-function stopAudio() { if (activePlayer) { activePlayer.pause(); activePlayer = null; } }
-function playUrl(url) {
-  if (!url) return;
-  stopAudio();
-  activePlayer = new Audio(url);
-  activePlayer.play().catch(e => console.warn(e));
-}
-function playItem(idx, reversed) {
-  const q = questions[idx];
-  if (!q) return;
-  playUrl(reversed ? q.revBase64 : q.origBase64);
-}
-
 function renderPlay() {
   const bar = document.getElementById('pillBar');
   bar.innerHTML = '';
@@ -981,7 +1137,12 @@ function renderPlay() {
     const btn = document.createElement('button');
     btn.className = 'num-pill' + (q.revBase64 ? ' has-audio' : '') + (idx === playIdx ? ' active' : '');
     btn.textContent = idx + 1;
-    btn.onclick = () => { playIdx = idx; clearStudentAudio(); renderPlay(); };
+    btn.onclick = () => {
+      stopAllAudioAndSpeech();
+      playIdx = idx;
+      clearStudentAudio();
+      renderPlay();
+    };
     bar.appendChild(btn);
   });
   document.getElementById('recCount').textContent = count;
@@ -993,10 +1154,15 @@ function renderPlay() {
   tag.textContent = ready ? `✓ 題目已就緒 (${q.duration.toFixed(1)}秒)` : '⚠️ 尚未錄音';
   tag.className = 'tag ' + (ready ? 'tag-ready' : 'tag-empty');
   document.getElementById('btnTeacherRev').disabled = !ready;
+  updateAllPlayButtons();
 }
 
-function stepQuestion(delta) { playIdx = (playIdx + delta + 20) % 20; clearStudentAudio(); renderPlay(); }
-function playTeacher(reversed) { playItem(playIdx, reversed); }
+function stepQuestion(delta) {
+  stopAllAudioAndSpeech();
+  playIdx = (playIdx + delta + 20) % 20;
+  clearStudentAudio();
+  renderPlay();
+}
 
 function clearStudentAudio() {
   studentOrigUrl = null; studentRevUrl = null;
@@ -1010,6 +1176,8 @@ async function toggleStudentRec() {
     if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
     return;
   }
+
+  stopAllAudioAndSpeech();
 
   try {
     ensureAudioCtx();
@@ -1034,6 +1202,7 @@ async function toggleStudentRec() {
       studentRevUrl = res.revBase64;
       document.getElementById('btnStudentRev').disabled = false;
       document.getElementById('btnStudentOrig').disabled = false;
+      updateAllPlayButtons();
     };
 
     mediaRecorder.start();
@@ -1043,18 +1212,23 @@ async function toggleStudentRec() {
   }
 }
 
-function playStudent(reversed) { playUrl(reversed ? studentRevUrl : studentOrigUrl); }
-
 function showPhotoModal() {
   const q = questions[playIdx];
   document.getElementById('modalQBadge').textContent = `第 ${playIdx + 1} 題 · 揭曉答案`;
   document.getElementById('modalQuoteText').textContent = q.text || '（未輸入文字答案）';
   document.getElementById('photoOverlay').classList.add('open');
-  if (q.origBase64) playTeacher(false);
+  if (q.origBase64) togglePlayTeacher(false, 'modalOrig');
 }
 
-function hidePhotoModal() { stopAudio(); document.getElementById('photoOverlay').classList.remove('open'); }
-function nextQuestionFromModal() { hidePhotoModal(); stepQuestion(1); }
+function hidePhotoModal() {
+  stopAllAudioAndSpeech();
+  document.getElementById('photoOverlay').classList.remove('open');
+}
+
+function nextQuestionFromModal() {
+  hidePhotoModal();
+  stepQuestion(1);
+}
 
 function exportPack() {
   const count = questions.filter(q => q.revBase64).length;
@@ -1062,7 +1236,7 @@ function exportPack() {
   const name = prompt('請輸入題目包檔案名稱：', defName);
   if (!name) return;
 
-  const data = { app: 'AudioReverseParty', version: 6, exportedAt: new Date().toISOString(), questions: questions };
+  const data = { app: 'AudioReverseParty', version: 7, exportedAt: new Date().toISOString(), questions: questions };
   const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -1116,11 +1290,13 @@ window.addEventListener('keydown', (e) => {
   const isPlay = document.getElementById('playSection').style.display !== 'none';
   const isModal = document.getElementById('photoOverlay').classList.contains('open');
 
-  if (e.key === 'Escape' && isModal) hidePhotoModal();
-  else if (isPlay && !isModal) {
+  if (e.key === 'Escape') {
+    stopAllAudioAndSpeech();
+    if (isModal) hidePhotoModal();
+  } else if (isPlay && !isModal) {
     if (e.key === 'ArrowLeft') stepQuestion(-1);
     if (e.key === 'ArrowRight') stepQuestion(1);
-    if (e.code === 'Space') { e.preventDefault(); playTeacher(true); }
+    if (e.code === 'Space') { e.preventDefault(); togglePlayTeacher(true, 'playRev'); }
   }
 });
 
