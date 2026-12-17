@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>倒放語音挑戰賽 — 廣東話逐字慢讀 & 課堂互動版</title>
+<title>倒放語音挑戰賽 — 廣東話自動錄製 & 課堂互動版</title>
 <style>
   :root {
     --bg-start: #0f172a;
@@ -259,7 +259,7 @@
     <div class="brand-icon">🎙️</div>
     <div>
       <h1>倒放語音挑戰賽</h1>
-      <p>廣東話逐字慢讀 (每字停0.1秒) · 課堂互動 · 全螢幕開估影相版</p>
+      <p>廣東話慢速朗讀 (最慢0.1x) · 課堂互動 · 全螢幕開估影相版</p>
     </div>
   </div>
   <div class="header-actions">
@@ -354,9 +354,9 @@
   <div id="setupSection" style="display:none;">
     <div class="tts-panel">
       <div>
-        <div style="font-weight:800;font-size:1.05rem;color:#e9d5ff;">🤖 廣東話逐字慢讀 ＋ 自動內錄反轉（每字停頓 0.1 秒）</div>
+        <div style="font-weight:800;font-size:1.05rem;color:#e9d5ff;">🤖 廣東話成句朗讀 ＋ 自動內錄反轉（最慢 0.10x · 自動留尾空間）</div>
         <div style="font-size:0.85rem;color:var(--muted);margin-top:2px;">
-          只顯示廣東話語音，支援最慢 <strong>0.10x</strong> 倍速。拔除耳機將喇叭開至 70%–80%，按「🤖 自動朗讀錄製」或「🎙️ 真人錄」。
+          只顯示廣東話語音。讀完後會自動多收 0.8 秒音並保留緩衝空間，令倒放開頭更清晰。
         </div>
       </div>
       <div class="tts-controls">
@@ -364,11 +364,11 @@
           <select id="voiceSelect" class="tts-select"></select>
         </label>
         <label style="font-size:0.88rem;display:flex;align-items:center;gap:6px;">
-          語速：<span id="rateLabel" style="font-weight:700;min-width:44px;">0.50x</span>
-          <input type="range" id="rateSlider" class="tts-range" min="0.1" max="1.4" step="0.05" value="0.50"
+          語速：<span id="rateLabel" style="font-weight:700;min-width:44px;">0.60x</span>
+          <input type="range" id="rateSlider" class="tts-range" min="0.1" max="1.4" step="0.05" value="0.60"
                  oninput="document.getElementById('rateLabel').textContent = parseFloat(this.value).toFixed(2) + 'x'">
         </label>
-        <button class="btn btn-glass" style="padding:8px 12px;font-size:0.88rem;" onclick="testSelectedVoice()">🔊 試聽逐字效果</button>
+        <button class="btn btn-glass" style="padding:8px 12px;font-size:0.88rem;" onclick="testSelectedVoice()">🔊 試聽聲音</button>
         <button class="btn btn-purple" id="btnBatchAuto" onclick="toggleBatchAutoRecord()">⚡ 一鍵錄製全部未錄題目</button>
       </div>
     </div>
@@ -412,7 +412,6 @@
 
 <script>
 const TEACHER_PASSWORD = "1234";
-const CHAR_PAUSE_MS = 100; // 每個字之間停頓 0.1 秒 (100ms)
 
 const DEFAULT_QUOTES = [
   "克盡己責，無愧於心",
@@ -499,77 +498,29 @@ if ('speechSynthesis' in window) {
   window.speechSynthesis.onvoiceschanged = populateVoices;
 }
 
-// 取得目前選擇的廣東話語音物件
 function getChosenVoice() {
   const selectedVoiceName = document.getElementById('voiceSelect').value;
   return availableVoices.find(v => v.name === selectedVoiceName) || null;
 }
 
-// 逐字朗讀（每個字之間停頓 0.1 秒，標點符號停頓 0.25 秒）
-function speakCharByChar(text, rate, shouldCancelFn) {
-  return new Promise(async (resolve) => {
-    const chosenVoice = getChosenVoice();
-    // 拆解為字元陣列，忽略空白
-    const tokens = Array.from(text).filter(ch => !/\s/.test(ch));
-
-    for (let i = 0; i < tokens.length; i++) {
-      if (shouldCancelFn && shouldCancelFn()) break;
-      const ch = tokens[i];
-
-      // 標點符號不發聲，改為較自然停頓
-      if (/[，。、；：！？,.!?;:]/.test(ch)) {
-        await new Promise(r => setTimeout(r, 250));
-        continue;
-      }
-
-      await new Promise((resChar) => {
-        const utter = new SpeechSynthesisUtterance(ch);
-        if (chosenVoice) {
-          utter.voice = chosenVoice;
-          utter.lang = chosenVoice.lang;
-        } else {
-          utter.lang = 'zh-HK';
-        }
-        utter.rate = rate;
-
-        // 安全超時（避免低語速如 0.1x 卡死，單字最多等 15 秒）
-        const timeoutMs = rate <= 0.25 ? 15000 : 6000;
-        const timer = setTimeout(() => {
-          window.speechSynthesis.cancel();
-          resChar();
-        }, timeoutMs);
-
-        utter.onend = () => {
-          clearTimeout(timer);
-          resChar();
-        };
-        utter.onerror = () => {
-          clearTimeout(timer);
-          resChar();
-        };
-
-        window.speechSynthesis.speak(utter);
-      });
-
-      // 字與字之間強制停頓 0.1 秒
-      if (i < tokens.length - 1) {
-        await new Promise(r => setTimeout(r, CHAR_PAUSE_MS));
-      }
-    }
-    resolve();
-  });
-}
-
-async function testSelectedVoice() {
+function testSelectedVoice() {
   if (!('speechSynthesis' in window)) return;
   window.speechSynthesis.cancel();
-  const sample = (questions[0]?.text) || "克盡己責，無愧於心";
-  const rate = parseFloat(document.getElementById('rateSlider').value) || 0.5;
-  await speakCharByChar(sample, rate, () => false);
+  const sample = (questions[0] && questions[0].text) ? questions[0].text : "克盡己責，無愧於心";
+  const utter = new SpeechSynthesisUtterance(sample);
+  const chosenVoice = getChosenVoice();
+  if (chosenVoice) {
+    utter.voice = chosenVoice;
+    utter.lang = chosenVoice.lang;
+  } else {
+    utter.lang = 'zh-HK';
+  }
+  utter.rate = parseFloat(document.getElementById('rateSlider').value) || 0.6;
+  window.speechSynthesis.speak(utter);
 }
 
 // IndexedDB 自動暫存
-const DB_NAME = 'AudioReverseHK_V1';
+const DB_NAME = 'AudioReverseHK_V2';
 const STORE = 'questionsStore';
 
 function getDB() {
@@ -700,7 +651,7 @@ function renderSetup() {
         <button class="btn ${isAutoRec ? 'btn-danger pulse' : 'btn-purple'}"
                 onclick="autoSpeakAndRecord(${idx})"
                 ${(anyBusy && !isAutoRec) || !q.text.trim() ? 'disabled' : ''}>
-          ${isAutoRec ? '🔊 逐字收音中...' : '🤖 自動朗讀錄製'}
+          ${isAutoRec ? '🔊 收音中...' : '🤖 自動朗讀錄製'}
         </button>
         <button class="btn ${isManualRec ? 'btn-danger pulse' : 'btn-primary'}"
                 onclick="toggleTeacherRec(${idx})"
@@ -734,6 +685,7 @@ function deleteAudio(idx) {
   renderPlay();
 }
 
+// 自動成句朗讀並內錄反轉（讀完後多收 0.8 秒音）
 function autoSpeakAndRecord(idx, existingStream = null) {
   return new Promise(async (resolve) => {
     const text = (questions[idx].text || '').trim();
@@ -784,11 +736,39 @@ function autoSpeakAndRecord(idx, existingStream = null) {
       });
 
       recorder.start();
-      await new Promise(r => setTimeout(r, 150));
+      // 開頭預留 200ms 空白緩衝
+      await new Promise(r => setTimeout(r, 200));
 
-      const rate = parseFloat(document.getElementById('rateSlider').value) || 0.5;
-      await speakCharByChar(text, rate, () => batchCancelRequested);
-      await new Promise(r => setTimeout(r, 250)); // 尾音緩衝
+      const rate = parseFloat(document.getElementById('rateSlider').value) || 0.6;
+      const utter = new SpeechSynthesisUtterance(text);
+      const chosenVoice = getChosenVoice();
+      if (chosenVoice) {
+        utter.voice = chosenVoice;
+        utter.lang = chosenVoice.lang;
+      } else {
+        utter.lang = 'zh-HK';
+      }
+      utter.rate = rate;
+
+      await new Promise((resSpeak) => {
+        // 依語速動態計算安全超時（避免極慢如 0.1x 提早切斷）
+        const maxWait = Math.min(45000, Math.max(12000, (text.length * 1000) / Math.max(0.1, rate)));
+        const fallbackTimer = setTimeout(() => {
+          window.speechSynthesis.cancel();
+          resSpeak();
+        }, maxWait);
+
+        utter.onend = () => {
+          clearTimeout(fallbackTimer);
+          // 朗讀完後額外多收 0.8 秒音，令倒放時開頭有少少空間
+          setTimeout(resSpeak, 800);
+        };
+        utter.onerror = () => {
+          clearTimeout(fallbackTimer);
+          resSpeak();
+        };
+        window.speechSynthesis.speak(utter);
+      });
 
       if (recorder.state !== 'inactive') recorder.stop();
       const ok = await stoppedPromise;
@@ -844,7 +824,7 @@ async function toggleBatchAutoRecord() {
   for (const idx of pendingIndices) {
     if (batchCancelRequested) break;
     await autoSpeakAndRecord(idx, sharedStream);
-    await new Promise(r => setTimeout(r, 350));
+    await new Promise(r => setTimeout(r, 400));
   }
 
   sharedStream.getTracks().forEach(t => t.stop());
@@ -906,12 +886,13 @@ async function reverseAndNormalize(blob) {
   const sampleRate = audioBuffer.sampleRate;
   const raw = audioBuffer.getChannelData(0);
 
+  // 裁剪過長靜音，但頭尾額外保留 0.35 秒緩衝空間，令倒放開頭有少少空間唔食字
   const threshold = 0.015;
   let start = 0, end = raw.length - 1;
   while (start < end && Math.abs(raw[start]) < threshold) start++;
   while (end > start && Math.abs(raw[end]) < threshold) end--;
 
-  const pad = Math.floor(sampleRate * 0.08);
+  const pad = Math.floor(sampleRate * 0.35);
   start = Math.max(0, start - pad);
   end = Math.min(raw.length - 1, end + pad);
 
@@ -1081,7 +1062,7 @@ function exportPack() {
   const name = prompt('請輸入題目包檔案名稱：', defName);
   if (!name) return;
 
-  const data = { app: 'AudioReverseParty', version: 5, exportedAt: new Date().toISOString(), questions: questions };
+  const data = { app: 'AudioReverseParty', version: 6, exportedAt: new Date().toISOString(), questions: questions };
   const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
